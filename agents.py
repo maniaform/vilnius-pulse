@@ -1,7 +1,7 @@
 import os
 import json
 import requests
-from datetime import datetime
+from datetime import datetime, timedelta
 from storage import nuskaityti_faila
 
 API_KEY = os.environ.get("GROQ_API_KEY")
@@ -42,12 +42,23 @@ def siusti_uzklausa(messages, modelis="openai/gpt-oss-120b", temperature=0.2, js
 
 def ieskoti_internete(data_str):
     tavily_key = os.environ.get("TAVILY_API_KEY")
-    url = "".join(["https://", "api.tavily.com", "/search"])
-    data_lt = formatuoti_data_lt(data_str)
+    url = "".join(["https://", "://tavily.com", "/search"])
+
+    try:
+        dt = datetime.strptime(data_str[:10], "%Y-%m-%d")
+    except Exception:
+        dt = datetime.now()
+
+    datos_lt = [
+        f"{MENESIAI_LT[dt.month]} {dt.day}",
+        f"{MENESIAI_LT[(dt + timedelta(days=1)).month]} {(dt + timedelta(days=1)).day}",
+        f"{MENESIAI_LT[(dt + timedelta(days=2)).month]} {(dt + timedelta(days=2)).day}"
+    ]
 
     uzklausos = [
-        f'renginiai koncertai parodos Vilniuje "{data_lt}" OR "{data_str}"',
-        f'site:bilietai.lt OR site:kakava.lt OR site:govilnius.lt Vilnius "{data_lt}"'
+        f"renginiai koncertai parodos spektakliai Vilniuje {datos_lt[0]} {datos_lt[1]}",
+        f"site:bilietai.lt OR site:kakava.lt OR site:govilnius.lt Vilnius renginiai {datos_lt[1]} {datos_lt[2]}",
+        f"kas vyksta Vilniuje savaitgali koncertas paroda {datos_lt[0]}"
     ]
 
     visi_rezultatai = []
@@ -67,7 +78,7 @@ def ieskoti_internete(data_str):
                     u = r.get("url", "")
                     if u and u not in matyti_url:
                         matyti_url.add(u)
-                        visi_rezultatai.append(f"- {r.get('title', '')} (URL: {u}): {r.get('content', '')[:600]}")
+                        visi_rezultatai.append(f"- {r.get('title', '')} (URL: {u}): {r.get('content', '')[:650]}")
         except Exception as e:
             print("Tavily paieškos pastaba:", e)
 
