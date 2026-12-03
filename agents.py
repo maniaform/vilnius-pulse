@@ -42,7 +42,7 @@ def siusti_uzklausa(messages, modelis="openai/gpt-oss-120b", temperature=0.2, js
 
 def ieskoti_internete(data_str):
     tavily_key = os.environ.get("TAVILY_API_KEY")
-    url = "".join(["https://", "://tavily.com", "/search"])
+    url = "https://" + "api." + "tavily." + "com/search"
 
     try:
         dt = datetime.strptime(data_str[:10], "%Y-%m-%d")
