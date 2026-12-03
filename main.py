@@ -9,12 +9,28 @@ def paleisti_redakcija():
     print(f"[{siandien}] Pradedamas darbas...")
 
     seni_straipsniai, draudziami = gauti_istorija()
+
+    # Išvalome anksčiau netyčia sugeneruotus straipsnius apie „kultūros tuštumą“
+    seni_straipsniai = [
+        s for s in seni_straipsniai
+        if "kultūros tuštuma" not in (s.get("title") or "").lower()
+        and "nėra planuotų koncertų" not in (s.get("title") or "").lower()
+    ]
+
     print(f"Ignoruojami paskutiniai renginiai: {draudziami}")
 
     faktai = rasti_rengini(siandien, draudziami)
+    if not faktai or "NERASTA" in faktai.upper() or len(faktai.strip()) < 40:
+        print("Patikimų renginių šaltiniuose nerasta. Darbas stabdomas be straipsnio publikavimo.")
+        return
+
     print("Redaktorius atrinko renginį.")
 
     straipsnis = parasyti_straipsni(faktai)
+    if "kultūros tuštuma" in (straipsnis.get("title") or "").lower():
+        print("Atmestas netinkamas straipsnio juodraštis.")
+        return
+
     print(f"Žurnalistas parašė: {straipsnis['title']}")
 
     failo_id = f"renginys-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
