@@ -47,7 +47,7 @@ def ieskoti_internete(data_str):
 
     uzklausos = [
         f'renginiai koncertai parodos Vilniuje "{data_lt}" OR "{data_str}"',
-        f'site:bilietai.lt OR site:kakava.lt OR site:govilnius.lt OR site:vilnius-events.lt Vilnius "{data_lt}"'
+        f'site:bilietai.lt OR site:kakava.lt OR site:govilnius.lt Vilnius "{data_lt}"'
     ]
 
     visi_rezultatai = []
