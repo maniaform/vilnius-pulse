@@ -112,4 +112,11 @@ def parasyti_straipsni(faktai):
         json_mode=True, 
         max_tokens=3500
     )
-    return json.loads(atsakas)
+    rez = json.loads(atsakas)
+
+    # Saugiklis: jei DI sugeneravo netikslią arba blokuojamą vidinę vilnius-events.lt nuorodą
+    raw_url = (rez.get("source_url") or "").strip()
+    if not raw_url.startswith("http") or ("vilnius-events.lt/" in raw_url and len(raw_url) > 32):
+        rez["source_url"] = "https://vilnius-events.lt"
+
+    return rez
