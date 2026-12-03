@@ -121,7 +121,7 @@ def rasti_rengini(data_str, draudziami):
     )
 
     messages = [{"role": "user", "content": tekstas}]
-    ats = siusti_uzklausa(messages, modelis="llama-3.3-70b-versatile", temperature=0.1, max_tokens=1000)
+    ats = siusti_uzklausa(messages, modelis="openai/gpt-oss-120b", temperature=0.1, max_tokens=2500)
     print("Redaktoriaus atsakymas:", ats[:150].replace("\n", " "))
     return ats.strip()
 
