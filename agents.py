@@ -61,36 +61,41 @@ def nuskaityti_vilnius_events():
     return ""
 
 def ieskoti_internete(data_str):
-    ve_duomenys = nuskaityti_vilnius_events()
-    if len(ve_duomenys) > 300:
-        print(f"Nuskaityta {len(ve_duomenys)} simb. tiesiogiai iš Vilnius Events.")
-        return f"Šaltinis: https://vilnius-events.lt\n\n{ve_duomenys}"
-
-    # Atsarginis variantas per Tavily, jei pagrindinis puslapis nepasiekiamas
     tavily_key = os.environ.get("TAVILY_API_KEY")
     url = "".join(["https://", "api.", "tavily.", "com/search"])
+
     try:
         dt = datetime.strptime(data_str[:10], "%Y-%m-%d")
     except Exception:
         dt = datetime.now()
 
-    datos_lt = [
-        f"{MENESIAI_LT[dt.month]} {dt.day}",
-        f"{MENESIAI_LT[(dt + timedelta(days=1)).month]} {(dt + timedelta(days=1)).day}",
-    ]
+    menesis = MENESIAI_LT[dt.month]
     uzklausos = [
-        f"renginiai koncertai parodos spektakliai Vilniuje {datos_lt[0]} {datos_lt[1]}",
-        f"site:bilietai.lt OR site:kakava.lt Vilnius {datos_lt[1]}"
+        f"koncertai spektakliai parodos Vilniuje {menesis} bilietai",
+        f"site:bilietai.lt Vilnius {menesis} 2026",
+        f"site:kakava.lt Vilnius {menesis} 2026"
     ]
 
     visi_rezultatai = []
+    matyti_url = set()
+
     for q in uzklausos:
         try:
-            payload = {"api_key": tavily_key, "query": q, "search_depth": "advanced", "max_results": 5}
+            payload = {
+                "api_key": tavily_key,
+                "query": q,
+                "search_depth": "basic",
+                "max_results": 6
+            }
             atsakas = requests.post(url, json=payload, timeout=20)
             if atsakas.ok:
-                for r in atsakas.json().get("results", []):
-                    visi_rezultatai.append(f"- {r.get('title', '')} (URL: {r.get('url', '')}): {r.get('content', '')[:600]}")
+                rez_list = atsakas.json().get("results", [])
+                print(f"Tavily užklausa '{q[:25]}...': rasta {len(rez_list)} šaltinių.")
+                for r in rez_list:
+                    u = r.get("url", "")
+                    if u and u not in matyti_url:
+                        matyti_url.add(u)
+                        visi_rezultatai.append(f"- {r.get('title', '')} (URL: {u}): {r.get('content', '')[:650]}")
         except Exception as e:
             print("Tavily paieškos pastaba:", e)
 
@@ -99,19 +104,25 @@ def ieskoti_internete(data_str):
 def rasti_rengini(data_str, draudziami):
     rasti_duomenys = ieskoti_internete(data_str)
     if not rasti_duomenys.strip():
+        print("Tavily negrąžino jokių rezultatų.")
         return "NERASTA"
 
-    sablonas = nuskaityti_faila("prompts/redaktorius.txt")
-    tekstas = sablonas.replace("{siandienos_data}", data_str)
-    tekstas = tekstas.replace("{draudziami_renginiai}", draudziami)
-    tekstas += (
-        f"\n\nSVARBI TAISYKLĖ: Jei pateiktuose šaltiniuose tikrai nėra nė vieno konkretaus renginio su pavadinimu ir vieta, "
-        f"grąžink TIK vieną žodį: NERASTA. Niekada nerašyk, kad Vilniuje nevyksta renginiai.\n\n"
-        f"Štai ką radome internete:\n{rasti_duomenys}"
+    tekstas = (
+        f"Tu esi Vilniaus kultūros portalo „Vilnius Pulse“ vyriausiasis redaktorius. Šiandienos data: {data_str}.\n"
+        f"Tavo užduotis – iš žemiau pateiktų paieškos rezultatų išrinkti VIENĄ konkretų, realų kultūros, muzikos, teatro ar meno renginį, "
+        f"vykstantį Vilniuje šiandien arba artimiausiomis dienomis (2026 m. gruodžio mėn.).\n\n"
+        f"NEGALIMA rinktis šių jau aprašytų renginių: {draudziami}\n\n"
+        f"TAISYKLĖS:\n"
+        f"1. Išrink konkretų renginį su aiškiu pavadinimu, vieta Vilniuje ir nuoroda (URL).\n"
+        f"2. Jei tiksli valanda nenurodyta, nurodyk dieną arba mėnesį.\n"
+        f"3. Tik tuo atveju, jei sąraše nėra NĖ VIENO tikro renginio pavadinimo, parašyk vieną žodį: NERASTA.\n\n"
+        f"Pateik rezultatus aiškiai struktūrizuotai (Renginio pavadinimas, Data, Vieta, Nuoroda, Trumpa esmė):\n\n"
+        f"{rasti_duomenys}"
     )
-    
+
     messages = [{"role": "user", "content": tekstas}]
     ats = siusti_uzklausa(messages, modelis="openai/gpt-oss-120b", temperature=0.1, max_tokens=900)
+    print("Redaktoriaus atsakymas:", ats[:150].replace("\n", " "))
     return ats.strip()
 
 def parasyti_straipsni(faktai):
