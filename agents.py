@@ -1,6 +1,7 @@
 import os
 import json
 import requests
+import re
 from datetime import datetime, timedelta
 from storage import nuskaityti_faila
 
@@ -40,10 +41,34 @@ def siusti_uzklausa(messages, modelis="openai/gpt-oss-120b", temperature=0.2, js
     atsakas.raise_for_status()
     return atsakas.json()["choices"][0]["message"]["content"]
 
-def ieskoti_internete(data_str):
-    tavily_key = os.environ.get("TAVILY_API_KEY")
-    url = "https://" + "api." + "tavily." + "com/search"
+def nuskaityti_vilnius_events():
+    try:
+        ve_url = "".join(["https://", "www.vilnius-events", ".lt/"])
+        r = requests.get(ve_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+        if r.ok:
+            # Išvalome HTML žymas ir paliekame švarų renginių sąrašo tekstą
+            tekstas = re.sub(r"<script.*?</script>", " ", r.text, flags=re.DOTALL)
+            tekstas = re.sub(r"<style.*?</style>", " ", tekstas, flags=re.DOTALL)
+            tekstas = re.sub(r"<[^>]+>", "\n", tekstas)
+            eilutes = [e.strip() for e in tekstas.splitlines() if len(e.strip()) > 2]
+            svari_dalis = "\n".join(eilutes)
+            start = svari_dalis.find("Atraskite renginį")
+            if start != -1:
+                return svari_dalis[start:start + 6000]
+            return svari_dalis[:6000]
+    except Exception as e:
+        print("Vilnius Events nuskaitymo pastaba:", e)
+    return ""
 
+def ieskoti_internete(data_str):
+    ve_duomenys = nuskaityti_vilnius_events()
+    if len(ve_duomenys) > 300:
+        print(f"Nuskaityta {len(ve_duomenys)} simb. tiesiogiai iš Vilnius Events.")
+        return f"Šaltinis: https://vilnius-events.lt\n\n{ve_duomenys}"
+
+    # Atsarginis variantas per Tavily, jei pagrindinis puslapis nepasiekiamas
+    tavily_key = os.environ.get("TAVILY_API_KEY")
+    url = "".join(["https://", "api.", "tavily.", "com/search"])
     try:
         dt = datetime.strptime(data_str[:10], "%Y-%m-%d")
     except Exception:
@@ -52,33 +77,20 @@ def ieskoti_internete(data_str):
     datos_lt = [
         f"{MENESIAI_LT[dt.month]} {dt.day}",
         f"{MENESIAI_LT[(dt + timedelta(days=1)).month]} {(dt + timedelta(days=1)).day}",
-        f"{MENESIAI_LT[(dt + timedelta(days=2)).month]} {(dt + timedelta(days=2)).day}"
     ]
-
     uzklausos = [
         f"renginiai koncertai parodos spektakliai Vilniuje {datos_lt[0]} {datos_lt[1]}",
-        f"site:bilietai.lt OR site:kakava.lt OR site:govilnius.lt Vilnius renginiai {datos_lt[1]} {datos_lt[2]}",
-        f"kas vyksta Vilniuje savaitgali koncertas paroda {datos_lt[0]}"
+        f"site:bilietai.lt OR site:kakava.lt Vilnius {datos_lt[1]}"
     ]
 
     visi_rezultatai = []
-    matyti_url = set()
-
     for q in uzklausos:
         try:
-            payload = {
-                "api_key": tavily_key,
-                "query": q,
-                "search_depth": "advanced",
-                "max_results": 6
-            }
+            payload = {"api_key": tavily_key, "query": q, "search_depth": "advanced", "max_results": 5}
             atsakas = requests.post(url, json=payload, timeout=20)
             if atsakas.ok:
                 for r in atsakas.json().get("results", []):
-                    u = r.get("url", "")
-                    if u and u not in matyti_url:
-                        matyti_url.add(u)
-                        visi_rezultatai.append(f"- {r.get('title', '')} (URL: {u}): {r.get('content', '')[:650]}")
+                    visi_rezultatai.append(f"- {r.get('title', '')} (URL: {r.get('url', '')}): {r.get('content', '')[:600]}")
         except Exception as e:
             print("Tavily paieškos pastaba:", e)
 
